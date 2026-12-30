@@ -38,3 +38,23 @@ create policy "Users see own assets" on assets
 
 create policy "Users see own liabilities" on liabilities
   for all using (auth.uid() = user_id);
+
+-- Posiciones por cartera (Detalle Cartera editable)
+create table positions (
+  id bigint generated always as identity primary key,
+  user_id uuid references auth.users(id) on delete cascade not null,
+  broker text not null,
+  name text not null,
+  tipo text not null default '',
+  moneda text not null default 'EUR',
+  cuenta text not null default '',
+  unidades numeric,
+  precio numeric,
+  valor numeric,
+  created_at timestamptz default now()
+);
+
+alter table positions enable row level security;
+
+create policy "Users see own positions" on positions
+  for all using (auth.uid() = user_id) with check (auth.uid() = user_id);

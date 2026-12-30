@@ -9,68 +9,9 @@ import KpiCard from '@/components/KpiCard'
 import DonutChart from '@/components/DonutChart'
 import AssetModal from '@/components/AssetModal'
 import LiabModal from '@/components/LiabModal'
+import PositionsTab from '@/components/PositionsTab'
 
 const TABS = ['Overview', 'Activos', 'Pasivos', 'Detalle Cartera', 'Ajustes']
-
-// Posiciones estáticas de carteras gestionadas (actualizadas Oct 2026)
-const ANDBANK_POSITIONS = [
-  { name: 'INCMT FND NARTEX EQ A AC EUR', tipo: 'Fondo', moneda: 'EUR', unidades: 176.54, precioActual: 125.34, valorActual: 20648 },
-  { name: 'FRANKLIN TECHNOLOGY A ACC USD', tipo: 'Fondo', moneda: 'USD', unidades: 327.563, precioActual: 80.86, valorActual: 24710 },
-  { name: 'PICTET JAPAN INDEX P ACC EUR', tipo: 'Fondo', moneda: 'EUR', unidades: 87.30, precioActual: 289.58, valorActual: 23585 },
-  { name: 'HORIZON STRAT BD A2 ACC USD', tipo: 'Fondo', moneda: 'USD', unidades: 243.546, precioActual: 110.97, valorActual: 25213 },
-  { name: 'CITI', tipo: 'Acción', moneda: 'USD', unidades: 190, precioActual: 130.23, valorActual: 23084 },
-  { name: 'PETROLEO BRASILEIRO ADR', tipo: 'Acción', moneda: 'USD', unidades: 550, precioActual: 25.34, valorActual: 13002 },
-  { name: 'AMAZON', tipo: 'Acción', moneda: 'USD', unidades: 56, precioActual: 261.17, valorActual: 13645 },
-  { name: 'ISHARES PHYSICAL GOLD ETC', tipo: 'ETF', moneda: 'EUR', unidades: 263, precioActual: 72.27, valorActual: 17732 },
-  { name: 'ETF ERP HI DIV C', tipo: 'ETF', moneda: 'EUR', unidades: 75, precioActual: 242.70, valorActual: 16982 },
-  { name: 'NVIDIA', tipo: 'Acción', moneda: 'USD', unidades: 50, precioActual: 225.90, valorActual: 10537 },
-  { name: 'MICROSOFT CORP', tipo: 'Acción', moneda: 'USD', unidades: 11, precioActual: 540.81, valorActual: 5550 },
-  { name: 'ETF SPDR S&P US DVD ARISTOCRAT', tipo: 'ETF', moneda: 'USD', unidades: 190, precioActual: 82.81, valorActual: 14679 },
-  { name: 'APPLE COMPUTER', tipo: 'Acción', moneda: 'USD', unidades: 18, precioActual: 341.09, valorActual: 5728 },
-  { name: 'ETC WTI CRUDE OIL', tipo: 'ETF', moneda: 'EUR', unidades: 910, precioActual: 16.01, valorActual: 13592 },
-  { name: 'BERKSHIRE HATHAWAY INC CL-B', tipo: 'Acción', moneda: 'USD', unidades: 14, precioActual: 516.25, valorActual: 6743 },
-  { name: 'MERLIN PROPERTIES SOCIMI SA', tipo: 'Acción', moneda: 'EUR', unidades: 380, precioActual: 12.50, valorActual: 4431 },
-  { name: 'COCA COLA', tipo: 'Acción', moneda: 'USD', unidades: 51, precioActual: 88.93, valorActual: 4231 },
-  { name: 'TESLA', tipo: 'Acción', moneda: 'USD', unidades: 20, precioActual: 379.99, valorActual: 7090 },
-  { name: 'FRANKLIN RESOURCES', tipo: 'Acción', moneda: 'USD', unidades: 178, precioActual: 32.88, valorActual: 5460 },
-  { name: 'KKR Co', tipo: 'Acción', moneda: 'USD', unidades: 38, precioActual: 91.72, valorActual: 3251 },
-  { name: 'BANK OF AMERICA', tipo: 'Acción', moneda: 'USD', unidades: 81, precioActual: 54.41, valorActual: 4111 },
-  { name: 'T ROWE PRICE GROUP', tipo: 'Acción', moneda: 'USD', unidades: 41, precioActual: 102.53, valorActual: 3922 },
-]
-
-const PERSHING_POSITIONS = [
-  { name: 'URTH (iShares MSCI World ETF)', tipo: 'ETF', moneda: 'USD', unidades: 36, precioActual: null, valorActual: null },
-  { name: 'INDA (iShares MSCI India ETF)', tipo: 'ETF', moneda: 'USD', unidades: 123, precioActual: null, valorActual: null },
-  { name: 'PBR (Petrobras ADR)', tipo: 'Acción', moneda: 'USD', unidades: 198, precioActual: null, valorActual: null },
-  { name: 'B (Barrick Gold)', tipo: 'Acción', moneda: 'USD', unidades: 482, precioActual: null, valorActual: null },
-  { name: 'C (Citigroup)', tipo: 'Acción', moneda: 'USD', unidades: 84, precioActual: null, valorActual: null },
-  { name: 'FBTC (Fidelity Bitcoin ETF)', tipo: 'ETF', moneda: 'USD', unidades: 164, precioActual: null, valorActual: null },
-  { name: 'G5011U458 (Renta Fija Inst.)', tipo: 'RF Institucional', moneda: 'USD', unidades: null, precioActual: null, valorActual: null },
-  { name: 'G36346537 (Renta Fija Inst.)', tipo: 'RF Institucional', moneda: 'USD', unidades: null, precioActual: null, valorActual: null },
-  { name: 'G0819V626 (Renta Fija Inst.)', tipo: 'RF Institucional', moneda: 'USD', unidades: null, precioActual: null, valorActual: null },
-  { name: 'G0819V253 (Renta Fija Inst.)', tipo: 'RF Institucional', moneda: 'USD', unidades: null, precioActual: null, valorActual: null },
-]
-
-const INVESTORTRUST_POSITIONS = [
-  // Cuenta 9001
-  { name: 'ISWO (iShares MSCI World)', tipo: 'ETF', cuenta: '9001', unidades: 44.55, valorActual: 3856 },
-  { name: 'MANT (Man TargetRisk)', tipo: 'Fondo', cuenta: '9001', unidades: 20.87, valorActual: 2494 },
-  { name: 'ISUU2 (iShares US Utilities)', tipo: 'ETF', cuenta: '9001', unidades: 17.40, valorActual: 1862 },
-  { name: 'JPUV (JPM US Value)', tipo: 'Fondo', cuenta: '9001', unidades: 35.31, valorActual: 1442 },
-  { name: 'JHHY (JH Horizon Global High Yield)', tipo: 'Fondo', cuenta: '9001', unidades: 3.14, valorActual: 551 },
-  { name: 'MSGB (MS Global Brands)', tipo: 'Fondo', cuenta: '9001', unidades: 1.89, valorActual: 444 },
-  { name: 'MSGO (MS Global Opportunity)', tipo: 'Fondo', cuenta: '9001', unidades: 3.57, valorActual: 590 },
-  { name: 'SCSC (SCH Global Smaller Cos.)', tipo: 'Fondo', cuenta: '9001', unidades: 1.06, valorActual: 304 },
-  { name: 'BREB (BR Emerging Markets Bond)', tipo: 'Fondo', cuenta: '9001', unidades: 10.61, valorActual: 227 },
-  { name: 'AHLG (Man AHL Diversified)', tipo: 'Fondo', cuenta: '9001', unidades: 94.75, valorActual: 148 },
-  // Cuenta 9118
-  { name: 'ABEI (AB European Income)', tipo: 'Fondo', cuenta: '9118', unidades: 106.78, valorActual: 2286 },
-  { name: 'FINF (FT India)', tipo: 'Fondo', cuenta: '9118', unidades: 18.32, valorActual: 1278 },
-  { name: 'FTCF (FT Technology)', tipo: 'Fondo', cuenta: '9118', unidades: 86.11, valorActual: 4886 },
-  { name: 'ISPG (iShares Physical Gold)', tipo: 'ETF', cuenta: '9118', unidades: 54.64, valorActual: 3558 },
-  { name: 'MFEV (MFS European Value)', tipo: 'Fondo', cuenta: '9118', unidades: 69.05, valorActual: 2676 },
-  { name: 'MFVF (MFS US Value)', tipo: 'Fondo', cuenta: '9118', unidades: 84.83, valorActual: 3822 },
-]
 
 const FX_DEFAULT = 1.154
 
@@ -115,6 +56,7 @@ export default function Home() {
     ])
 
     if (!aData || aData.length === 0) {
+      // Seed with defaults
       const toInsert = DEFAULT_ASSETS.map(a => ({ ...a, user_id: userId }))
       const { data: inserted } = await supabase.from('assets').insert(toInsert).select()
       setAssets(inserted || [])
@@ -155,6 +97,18 @@ export default function Home() {
       if (data) setAssets(prev => [...prev, data])
     }
     setEditAsset(undefined)
+  }
+
+  async function syncAssetValue(id: number, val: number): Promise<boolean> {
+    const { data, error } = await supabase
+      .from('assets')
+      .update({ val })
+      .eq('id', id)
+      .select()
+      .single()
+    if (error || !data) { console.error('Error updating asset value:', error); return false }
+    setAssets(prev => prev.map(a => a.id === data.id ? data : a))
+    return true
   }
 
   async function deleteAsset(id: number) {
@@ -275,6 +229,7 @@ export default function Home() {
                   {assets.filter(a => a.is_active && a.tgt > 0).map(a => {
                     const valEur = toEur(a, fx)
                     const costBase = a.cost > 0 ? a.cost : valEur
+                    // ROI sobre coste; fallback a valor si no hay coste registrado
                     const actualYield = costBase > 0 ? (a.inc / costBase) * 100 : 0
                     const ok = actualYield >= a.tgt
                     return (
@@ -338,4 +293,168 @@ export default function Home() {
                   <div className="text-xs font-semibold uppercase tracking-wider mb-2"
                     style={{color: CLS_COLOR[cls]}}>{CLS_LABEL[cls]}</div>
                   <div style={{background:'#1E293B',border:'1px solid #334155'}} className="rounded-xl overflow-hidden">
+                    <table className="w-full text-sm">
+                      <thead>
+                        <tr style={{borderBottom:'1px solid #334155'}}>
+                          <th className="text-left px-4 py-2 text-xs text-slate-400 font-medium">Activo</th>
+                          <th className="text-right px-4 py-2 text-xs text-slate-400 font-medium">Valor</th>
+                          <th className="text-right px-4 py-2 text-xs text-slate-400 font-medium" title="Return on Investment: renta / coste adquisición">ROI</th>
+                          <th className="text-right px-4 py-2 text-xs text-slate-400 font-medium" title="Return on Equity: renta / (coste − deuda vinculada)">ROE</th>
+                          <th className="text-right px-4 py-2 text-xs text-slate-400 font-medium" title="Return on Value: renta / valor de mercado">ROV</th>
+                          <th className="text-right px-4 py-2 text-xs text-slate-400 font-medium">Plusvalía</th>
+                          <th className="text-right px-4 py-2 text-xs text-slate-400 font-medium">Riesgo</th>
+                          <th className="px-4 py-2" />
+                        </tr>
+                      </thead>
+                      <tbody>
+                        {group.map(a => {
+                          const valEur = toEur(a, fx)
+                          const cost = a.cost > 0 ? a.cost : null
+                          // deuda vinculada a este activo
+                          const linkedDebt = liabs
+                            .filter(l => l.linked === a.name)
+                            .reduce((s, l) => s + l.bal, 0)
+                          const roi = cost && a.inc > 0 ? (a.inc / cost) * 100 : null
+                          const equity = cost ? cost - linkedDebt : null
+                          const roe = equity && equity > 0 && a.inc > 0 ? (a.inc / equity) * 100 : null
+                          const rov = valEur > 0 && a.inc > 0 ? (a.inc / valEur) * 100 : null
+                          const plusvalia = cost ? valEur - cost : null
+                          const pctColor = (v: number) => v >= a.tgt ? '#10B981' : '#F59E0B'
+                          return (
+                            <tr key={a.id} style={{borderBottom:'1px solid #1E293B', opacity: a.is_active ? 1 : 0.45}}>
+                              <td className="px-4 py-3">
+                                <span className="text-white font-medium">{a.name}</span>
+                                {!a.is_active && <span className="ml-2 text-xs text-slate-500 border border-slate-600 rounded px-1">INACTIVO</span>}
+                                {a.notes && <div className="text-xs text-slate-500 mt-0.5 truncate max-w-xs">{a.notes}</div>}
+                              </td>
+                              <td className="px-4 py-3 text-right text-white font-medium">
+                                {a.cur === 'USD'
+                                  ? <><span className="text-slate-400 text-xs">${a.val.toLocaleString('es-ES')} </span>{fmt(valEur)}</>
+                                  : fmt(valEur)}
+                              </td>
+                              <td className="px-4 py-3 text-right text-xs">
+                                {roi !== null
+                                  ? <span style={{color: pctColor(roi)}}>{roi.toFixed(1)}%</span>
+                                  : <span className="text-slate-600">—</span>}
+                              </td>
+                              <td className="px-4 py-3 text-right text-xs">
+                                {roe !== null
+                                  ? <span style={{color: pctColor(roe)}}>{roe.toFixed(1)}%</span>
+                                  : <span className="text-slate-600">—</span>}
+                              </td>
+                              <td className="px-4 py-3 text-right text-xs">
+                                {rov !== null
+                                  ? <span style={{color: pctColor(rov)}}>{rov.toFixed(1)}%</span>
+                                  : <span className="text-slate-600">—</span>}
+                              </td>
+                              <td className="px-4 py-3 text-right text-xs">
+                                {plusvalia !== null
+                                  ? <span style={{color: plusvalia >= 0 ? '#10B981' : '#EF4444'}}>{plusvalia >= 0 ? '+' : ''}{fmt(plusvalia)}</span>
+                                  : <span className="text-slate-600">—</span>}
+                              </td>
+                              <td className="px-4 py-3 text-right text-slate-400">{a.risk}</td>
+                              <td className="px-4 py-3 text-right">
+                                <div className="flex gap-2 justify-end">
+                                  <button className="btn-ghost text-xs px-2 py-1" onClick={() => setEditAsset(a)}>Editar</button>
+                                  <button className="btn-danger text-xs px-2 py-1" onClick={() => deleteAsset(a.id)}>×</button>
+                                </div>
+                              </td>
+                            </tr>
+                          )
+                        })}
+                      </tbody>
+                    </table>
+                  </div>
+                </div>
+              )
+            })}
+          </div>
+        )}
 
+        {/* PASIVOS */}
+        {tab === 2 && (
+          <div className="flex flex-col gap-4">
+            <div className="flex justify-between items-center">
+              <h2 className="text-sm font-semibold text-slate-300">Total deuda: {fmt(tL)}</h2>
+              <button className="btn-primary text-sm" onClick={() => setEditLiab(null)}>+ Nuevo pasivo</button>
+            </div>
+            <div style={{background:'#1E293B',border:'1px solid #334155'}} className="rounded-xl overflow-hidden">
+              <table className="w-full text-sm">
+                <thead>
+                  <tr style={{borderBottom:'1px solid #334155'}}>
+                    <th className="text-left px-4 py-2 text-xs text-slate-400 font-medium">Pasivo</th>
+                    <th className="text-left px-4 py-2 text-xs text-slate-400 font-medium">Tipo</th>
+                    <th className="text-left px-4 py-2 text-xs text-slate-400 font-medium">Vinculado a</th>
+                    <th className="text-right px-4 py-2 text-xs text-slate-400 font-medium">Saldo</th>
+                    <th className="text-right px-4 py-2 text-xs text-slate-400 font-medium">Interés</th>
+                    <th className="text-right px-4 py-2 text-xs text-slate-400 font-medium">Cuota/mes</th>
+                    <th className="px-4 py-2" />
+                  </tr>
+                </thead>
+                <tbody>
+                  {liabs.map(l => (
+                    <tr key={l.id} style={{borderBottom:'1px solid #0F172A'}}>
+                      <td className="px-4 py-3 text-white font-medium">{l.name}</td>
+                      <td className="px-4 py-3 text-slate-400 text-xs">{l.tipo}</td>
+                      <td className="px-4 py-3 text-slate-400 text-xs">{l.linked || '—'}</td>
+                      <td className="px-4 py-3 text-right text-red-400 font-medium">{fmt(l.bal)}</td>
+                      <td className="px-4 py-3 text-right text-slate-400">{l.rate > 0 ? `${l.rate}%` : '—'}</td>
+                      <td className="px-4 py-3 text-right text-slate-400">{l.monthly > 0 ? fmt(l.monthly) : '—'}</td>
+                      <td className="px-4 py-3 text-right">
+                        <div className="flex gap-2 justify-end">
+                          <button className="btn-ghost text-xs px-2 py-1" onClick={() => setEditLiab(l)}>Editar</button>
+                          <button className="btn-danger text-xs px-2 py-1" onClick={() => deleteLiab(l.id)}>×</button>
+                        </div>
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          </div>
+        )}
+
+        {/* DETALLE CARTERA */}
+        {tab === 3 && user && (
+          <PositionsTab userId={user.id} fx={fx} assets={assets} onSyncAsset={syncAssetValue} />
+        )}
+
+        {/* AJUSTES */}
+        {tab === 4 && (
+          <div className="max-w-md flex flex-col gap-4">
+            <div style={{background:'#1E293B',border:'1px solid #334155'}} className="rounded-xl p-5">
+              <h3 className="text-sm font-semibold text-white mb-4">Tipo de cambio</h3>
+              <div>
+                <label className="block text-xs text-slate-400 mb-1">EUR / USD</label>
+                <input type="number" step="0.001" value={fx}
+                  onChange={e => setFx(+e.target.value)}
+                  className="w-40" />
+                <p className="text-xs text-slate-500 mt-2">
+                  Actualiza este valor manualmente cuando haya un cambio significativo.
+                  Actualmente: 1 USD = €{(1/fx).toFixed(4)}
+                </p>
+              </div>
+            </div>
+            <div style={{background:'#1E293B',border:'1px solid #334155'}} className="rounded-xl p-5">
+              <h3 className="text-sm font-semibold text-white mb-2">Acceso</h3>
+              <p className="text-xs text-slate-400 mb-3">
+                Para dar acceso a otra persona, tienen que ir a{' '}
+                <strong className="text-slate-300">[tu-dominio]/login</strong> y entrar con su email.
+                Solo podrán ver datos (no editar) si quieres restringirlo — avísame y lo configuro.
+              </p>
+              <p className="text-xs text-slate-500">Sesión activa: {user?.email}</p>
+            </div>
+          </div>
+        )}
+      </main>
+
+      {/* Modals */}
+      {editAsset !== undefined && (
+        <AssetModal asset={editAsset} onSave={saveAsset} onClose={() => setEditAsset(undefined)} />
+      )}
+      {editLiab !== undefined && (
+        <LiabModal liab={editLiab} assets={assets} onSave={saveLiab} onClose={() => setEditLiab(undefined)} />
+      )}
+    </div>
+  )
+}
