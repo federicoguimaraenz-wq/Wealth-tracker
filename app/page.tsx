@@ -292,7 +292,7 @@ export default function Home() {
                 <div key={cls}>
                   <div className="text-xs font-semibold uppercase tracking-wider mb-2"
                     style={{color: CLS_COLOR[cls]}}>{CLS_LABEL[cls]}</div>
-                  <div style={{background:'#1E293B',border:'1px solid #334155'}} className="rounded-xl overflow-hidden">
+                  <div style={{background:'#1E293B',border:'1px solid #334155'}} className="rounded-xl overflow-x-auto">
                     <table className="w-full text-sm">
                       <thead>
                         <tr style={{borderBottom:'1px solid #334155'}}>
@@ -378,7 +378,7 @@ export default function Home() {
               <h2 className="text-sm font-semibold text-slate-300">Total deuda: {fmt(tL)}</h2>
               <button className="btn-primary text-sm" onClick={() => setEditLiab(null)}>+ Nuevo pasivo</button>
             </div>
-            <div style={{background:'#1E293B',border:'1px solid #334155'}} className="rounded-xl overflow-hidden">
+            <div style={{background:'#1E293B',border:'1px solid #334155'}} className="rounded-xl overflow-x-auto">
               <table className="w-full text-sm">
                 <thead>
                   <tr style={{borderBottom:'1px solid #334155'}}>

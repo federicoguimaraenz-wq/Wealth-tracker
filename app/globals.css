@@ -1,6 +1,7 @@
 @import "tailwindcss";
 
-* { box-sizing: border-box; margin: 0; padding: 0; }
+/* Tailwind ya hace el reset (box-sizing, márgenes, rellenos). Un `* { margin:0; padding:0 }`
+   fuera de las capas anula utilidades como mx-auto, px-6 o p-5 (el CSS sin capa gana). */
 
 :root {
   --bg: #0F172A;
@@ -11,33 +12,38 @@
   --dim: #94A3B8;
 }
 
-body { font-family: system-ui, -apple-system, 'Segoe UI', sans-serif; }
+@layer base {
+  body { font-family: system-ui, -apple-system, 'Segoe UI', sans-serif; }
 
-input, select, textarea {
-  background: #0F172A;
-  border: 1px solid var(--border);
-  color: var(--text);
-  border-radius: 6px;
-  padding: 6px 10px;
-  font-size: 14px;
-  width: 100%;
-  outline: none;
-}
-input:focus, select:focus, textarea:focus {
-  border-color: #3B82F6;
+  input, select, textarea {
+    background: #0F172A;
+    border: 1px solid var(--border);
+    color: var(--text);
+    border-radius: 6px;
+    padding: 6px 10px;
+    font-size: 14px;
+    width: 100%;
+    outline: none;
+  }
+  input:focus, select:focus, textarea:focus {
+    border-color: #3B82F6;
+  }
+
+  button {
+    cursor: pointer;
+    border: none;
+    border-radius: 6px;
+    font-size: 14px;
+    font-weight: 500;
+    padding: 8px 16px;
+    transition: opacity 0.15s;
+  }
+  button:hover { opacity: 0.85; }
+  button:disabled { cursor: not-allowed; }
 }
 
-button {
-  cursor: pointer;
-  border: none;
-  border-radius: 6px;
-  font-size: 14px;
-  font-weight: 500;
-  padding: 8px 16px;
-  transition: opacity 0.15s;
+@layer components {
+  .btn-primary { background: #3B82F6; color: #fff; }
+  .btn-ghost   { background: transparent; border: 1px solid var(--border); color: var(--dim); }
+  .btn-danger  { background: #EF4444; color: #fff; }
 }
-button:hover { opacity: 0.85; }
-
-.btn-primary { background: #3B82F6; color: #fff; }
-.btn-ghost   { background: transparent; border: 1px solid var(--border); color: var(--dim); }
-.btn-danger  { background: #EF4444; color: #fff; }
