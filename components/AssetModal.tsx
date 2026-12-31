@@ -4,6 +4,7 @@ import { Asset, AssetClass } from '@/lib/types'
 
 interface Props {
   asset?: Asset | null
+  defaults?: Partial<Asset>
   onSave: (a: Partial<Asset>) => void
   onClose: () => void
 }
@@ -15,11 +16,12 @@ const CLS_OPTIONS: { value: AssetClass; label: string }[] = [
   { value: 'cash',        label: 'Liquidez' },
 ]
 
-export default function AssetModal({ asset, onSave, onClose }: Props) {
+export default function AssetModal({ asset, defaults, onSave, onClose }: Props) {
   const blank: Partial<Asset> = {
     cls: 'realestate', name: '', cur: 'EUR',
     val: 0, cost: 0, inc: 0, inc_monthly: 0,
-    risk: 3, tgt: 0, is_active: true, notes: ''
+    risk: 3, tgt: 0, is_active: true, notes: '',
+    ...defaults,
   }
   const [form, setForm] = useState<Partial<Asset>>(asset || blank)
 
@@ -97,8 +99,13 @@ export default function AssetModal({ asset, onSave, onClose }: Props) {
             </div>
 
             <div className="col-span-2">
-              <label className="block text-xs text-slate-400 mb-1">Notas / Tesis</label>
-              <textarea rows={3} value={form.notes || ''} onChange={e => set('notes', e.target.value)}
+              <label className="block text-xs text-slate-400 mb-1">Nota corta</label>
+              <input value={form.notes || ''} onChange={e => set('notes', e.target.value)} />
+            </div>
+
+            <div className="col-span-2">
+              <label className="block text-xs text-slate-400 mb-1">Tesis de inversión</label>
+              <textarea rows={3} value={form.thesis || ''} onChange={e => set('thesis', e.target.value)}
                 style={{resize:'vertical'}} />
             </div>
 

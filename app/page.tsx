@@ -1,52 +1,46 @@
 'use client'
-import { useEffect, useState, useCallback } from 'react'
+import { useEffect, useState } from 'react'
 import { useRouter } from 'next/navigation'
 import { supabase } from '@/lib/supabase'
-import { Asset, Liability } from '@/lib/types'
+import { Asset, AssetClass, Liability } from '@/lib/types'
 import { DEFAULT_ASSETS, DEFAULT_LIABILITIES } from '@/lib/data'
-import { calcPortfolio, toEur, CLS_LABEL, CLS_COLOR } from '@/lib/calc'
-import KpiCard from '@/components/KpiCard'
-import DonutChart from '@/components/DonutChart'
+import { calcPortfolio, CLS_LABEL } from '@/lib/calc'
+import { eu, pc } from '@/components/Charts'
+import Overview from '@/components/Overview'
+import AssetTable from '@/components/AssetTable'
+import PasivosView from '@/components/PasivosView'
+import PositionsTab from '@/components/PositionsTab'
 import AssetModal from '@/components/AssetModal'
 import LiabModal from '@/components/LiabModal'
-import PositionsTab from '@/components/PositionsTab'
 
-const TABS = ['Overview', 'Activos', 'Pasivos', 'Detalle Cartera', 'Ajustes']
+const TABS: { id: string; lbl: string; cls?: AssetClass }[] = [
+  { id: 'overview', lbl: 'Visión Global' },
+  { id: 'inmobiliario', lbl: 'Inmobiliario', cls: 'realestate' },
+  { id: 'financiero', lbl: 'Financiero', cls: 'financial' },
+  { id: 'alternativo', lbl: 'Alternativo', cls: 'alternative' },
+  { id: 'liquidez', lbl: 'Liquidez', cls: 'cash' },
+  { id: 'pasivos', lbl: 'Pasivos' },
+  { id: 'cartera', lbl: 'Detalle Cartera' },
+  { id: 'ajustes', lbl: 'Ajustes' },
+]
 
 const FX_DEFAULT = 1.154
-
-function fmt(n: number, decimals = 0) {
-  return '€' + n.toLocaleString('es-ES', { minimumFractionDigits: decimals, maximumFractionDigits: decimals })
-}
-function fmtPct(n: number) { return n.toFixed(1) + '%' }
 
 export default function Home() {
   const router = useRouter()
   const [user, setUser] = useState<{ id: string; email?: string } | null>(null)
   const [loading, setLoading] = useState(true)
-  const [tab, setTab] = useState(0)
+  const [tab, setTab] = useState('overview')
   const [fx, setFx] = useState(FX_DEFAULT)
-  const [showUSD, setShowUSD] = useState(false)
+  const [inEur, setInEur] = useState(true)
+  const [flash, setFlash] = useState('')
 
   const [assets, setAssets] = useState<Asset[]>([])
   const [liabs, setLiabs] = useState<Liability[]>([])
 
   const [editAsset, setEditAsset] = useState<Asset | null | undefined>(undefined)
+  const [newCls, setNewCls] = useState<AssetClass | undefined>(undefined)
   const [editLiab, setEditLiab] = useState<Liability | null | undefined>(undefined)
-
-  // Auth check
-  useEffect(() => {
-    supabase.auth.getSession().then(({ data }) => {
-      if (!data.session) { router.push('/login'); return }
-      const u = { id: data.session.user.id, email: data.session.user.email }
-      setUser(u)
-      loadData(u.id)
-    })
-    const { data: listener } = supabase.auth.onAuthStateChange((event, session) => {
-      if (!session) router.push('/login')
-    })
-    return () => listener.subscription.unsubscribe()
-  }, [])
 
   async function loadData(userId: string) {
     setLoading(true)
@@ -56,9 +50,9 @@ export default function Home() {
     ])
 
     if (!aData || aData.length === 0) {
-      // Seed with defaults
       const toInsert = DEFAULT_ASSETS.map(a => ({ ...a, user_id: userId }))
-      const { data: inserted } = await supabase.from('assets').insert(toInsert).select()
+      const { data: inserted, error } = await supabase.from('assets').insert(toInsert).select()
+      if (error) setFlash(`No se pudieron cargar los activos iniciales: ${error.message}`)
       setAssets(inserted || [])
     } else {
       setAssets(aData)
@@ -74,41 +68,36 @@ export default function Home() {
     setLoading(false)
   }
 
+  useEffect(() => {
+    supabase.auth.getSession().then(({ data }) => {
+      if (!data.session) { router.push('/login'); return }
+      const u = { id: data.session.user.id, email: data.session.user.email }
+      setUser(u)
+      loadData(u.id)
+    })
+    const { data: listener } = supabase.auth.onAuthStateChange((_event, session) => {
+      if (!session) router.push('/login')
+    })
+    return () => listener.subscription.unsubscribe()
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [])
+
   async function saveAsset(form: Partial<Asset>) {
     if (!user) return
     if (editAsset?.id) {
       // eslint-disable-next-line @typescript-eslint/no-unused-vars
       const { id: _id, ...formWithoutId } = form as Asset
-      const { data, error } = await supabase
-        .from('assets')
-        .update(formWithoutId)
-        .eq('id', editAsset.id)
-        .select()
-        .single()
-      if (error) { console.error('Error updating asset:', error); return }
-      if (data) setAssets(prev => prev.map(a => a.id === data.id ? data : a))
+      const { data, error } = await supabase.from('assets').update(formWithoutId).eq('id', editAsset.id).select().single()
+      if (error) { setFlash(`No se pudo guardar el activo: ${error.message}`); return }
+      if (data) setAssets(prev => prev.map(a => (a.id === data.id ? data : a)))
     } else {
-      const { data, error } = await supabase
-        .from('assets')
-        .insert({ ...form, user_id: user.id })
-        .select()
-        .single()
-      if (error) { console.error('Error inserting asset:', error); return }
+      const { data, error } = await supabase.from('assets').insert({ ...form, user_id: user.id }).select().single()
+      if (error) { setFlash(`No se pudo crear el activo: ${error.message}`); return }
       if (data) setAssets(prev => [...prev, data])
     }
+    setFlash('')
     setEditAsset(undefined)
-  }
-
-  async function syncAssetValue(id: number, val: number): Promise<boolean> {
-    const { data, error } = await supabase
-      .from('assets')
-      .update({ val })
-      .eq('id', id)
-      .select()
-      .single()
-    if (error || !data) { console.error('Error updating asset value:', error); return false }
-    setAssets(prev => prev.map(a => a.id === data.id ? data : a))
-    return true
+    setNewCls(undefined)
   }
 
   async function deleteAsset(id: number) {
@@ -117,28 +106,27 @@ export default function Home() {
     setAssets(prev => prev.filter(a => a.id !== id))
   }
 
+  async function syncAssetValue(id: number, val: number): Promise<boolean> {
+    const { data, error } = await supabase.from('assets').update({ val }).eq('id', id).select().single()
+    if (error || !data) { console.error('Error updating asset value:', error); return false }
+    setAssets(prev => prev.map(a => (a.id === data.id ? data : a)))
+    return true
+  }
+
   async function saveLiab(form: Partial<Liability>) {
     if (!user) return
     if (editLiab?.id) {
       // eslint-disable-next-line @typescript-eslint/no-unused-vars
       const { id: _id, ...formWithoutId } = form as Liability
-      const { data, error } = await supabase
-        .from('liabilities')
-        .update(formWithoutId)
-        .eq('id', editLiab.id)
-        .select()
-        .single()
-      if (error) { console.error('Error updating liability:', error); return }
-      if (data) setLiabs(prev => prev.map(l => l.id === data.id ? data : l))
+      const { data, error } = await supabase.from('liabilities').update(formWithoutId).eq('id', editLiab.id).select().single()
+      if (error) { setFlash(`No se pudo guardar el pasivo: ${error.message}`); return }
+      if (data) setLiabs(prev => prev.map(l => (l.id === data.id ? data : l)))
     } else {
-      const { data, error } = await supabase
-        .from('liabilities')
-        .insert({ ...form, user_id: user.id })
-        .select()
-        .single()
-      if (error) { console.error('Error inserting liability:', error); return }
+      const { data, error } = await supabase.from('liabilities').insert({ ...form, user_id: user.id }).select().single()
+      if (error) { setFlash(`No se pudo crear el pasivo: ${error.message}`); return }
       if (data) setLiabs(prev => [...prev, data])
     }
+    setFlash('')
     setEditLiab(undefined)
   }
 
@@ -153,304 +141,88 @@ export default function Home() {
     router.push('/login')
   }
 
-  if (loading) return (
-    <div className="min-h-screen flex items-center justify-center">
-      <div className="text-slate-400">Cargando...</div>
-    </div>
-  )
+  if (loading) {
+    return <div className="min-h-screen flex items-center justify-center"><div className="text-slate-400">Cargando...</div></div>
+  }
 
-  const { tA, tL, nav, ltv, ltvRE, tInc, yld, byClass } = calcPortfolio(assets, liabs, fx)
-
-  const donutSlices = Object.entries(byClass)
-    .map(([cls, val]) => ({ label: CLS_LABEL[cls] || cls, value: val, color: CLS_COLOR[cls] || '#888' }))
-    .sort((a, b) => b.value - a.value)
-
-  const navFmt = nav >= 1e6 ? `€${(nav/1e6).toFixed(2)}M` : fmt(nav)
+  const p = calcPortfolio(assets, liabs, fx)
+  const openNew = (cls?: AssetClass) => { setNewCls(cls); setEditAsset(null) }
+  const cur = TABS.find(t => t.id === tab)
 
   return (
-    <div className="min-h-screen" style={{background:'#0F172A'}}>
-      {/* Header */}
-      <header style={{background:'#1E293B', borderBottom:'1px solid #334155'}} className="sticky top-0 z-30">
-        <div className="max-w-6xl mx-auto px-6 py-3 flex items-center justify-between">
-        <div className="flex items-center gap-3">
-          <span className="text-white font-bold text-lg">Wealth Tracker</span>
-          <span className="text-xs text-slate-500">|</span>
-          <span className="text-xs text-slate-400">FX EUR/USD: {fx}</span>
+    <div className="wt-wrap">
+      <div className="hdr">
+        <div>
+          <h1>Wealth Tracker</h1>
+          <div className="sub">Blueberry Capital · Pretium Consulting · {user?.email}</div>
         </div>
-        <div className="flex items-center gap-3">
-          <span className="text-xs text-slate-500">{user?.email}</span>
-          <button className="btn-ghost text-xs px-3 py-1" onClick={signOut}>Salir</button>
-        </div>
-        </div>
-      </header>
-
-      {/* Tabs */}
-      <div style={{borderBottom:'1px solid #334155'}}>
-        <div className="max-w-6xl mx-auto px-6 flex">
-        {TABS.map((t, i) => (
-          <button key={i} onClick={() => setTab(i)}
-            className="px-4 py-3 text-sm font-medium"
-            style={{
-              color: tab === i ? '#3B82F6' : '#94A3B8',
-              borderBottom: tab === i ? '2px solid #3B82F6' : '2px solid transparent',
-              background: 'transparent',
-              borderRadius: 0,
-            }}>
-            {t}
-          </button>
-        ))}
+        <div style={{ display: 'flex', gap: 10, alignItems: 'center', flexWrap: 'wrap' }}>
+          <span className="badge">NAV {eu(p.nav)}</span>
+          <label className="fx-wrap">
+            <span style={{ fontSize: 11, color: '#94A3B8' }}>EUR/USD {fx}</span>
+            <input type="checkbox" checked={inEur} onChange={e => setInEur(e.target.checked)} />
+            <span style={{ fontSize: 11, color: '#94A3B8' }}>{inEur ? 'Todo en EUR' : 'Moneda original'}</span>
+          </label>
+          <button className="btn-ghost" style={{ padding: '4px 12px', fontSize: 12 }} onClick={signOut}>Salir</button>
         </div>
       </div>
 
-      <main className="px-6 py-6 max-w-6xl mx-auto">
+      <div className="krow">
+        <div className="kpi b"><div className="lbl">Patrimonio Neto (NAV)</div><div className="val">{eu(p.nav)}</div><div className="sub2">{eu(p.tA)} en activos</div></div>
+        <div className="kpi o"><div className="lbl">LTV Global / Inmobiliario</div><div className="val">{pc(p.ltv)} / {pc(p.ltvRE)}</div><div className="sub2">Deuda total {eu(p.tL)}</div></div>
+        <div className="kpi c"><div className="lbl">Yield Portfolio</div><div className="val">{pc(p.yld)}</div><div className="sub2">{eu(p.tInc)} ingresos / año</div></div>
+        <div className="kpi g"><div className="lbl">Riesgo Ponderado</div><div className="val">{p.wRisk.toLocaleString('es-ES', { minimumFractionDigits: 2, maximumFractionDigits: 2 })} / 5</div><div className="sub2">Media ponderada por valor</div></div>
+        <div className="kpi p"><div className="lbl">Activos con Cash Flow</div><div className="val">{p.cfCount} / {p.totalCount}</div><div className="sub2">{pc(p.cfShare)} del valor total</div></div>
+      </div>
 
-        {/* OVERVIEW */}
-        {tab === 0 && (
-          <div className="flex flex-col gap-6">
-            {/* KPIs */}
-            <div className="grid grid-cols-2 md:grid-cols-5 gap-4">
-              <KpiCard label="Patrimonio Neto" value={navFmt} accent="#10B981" />
-              <KpiCard label="Activos Totales" value={tA >= 1e6 ? `€${(tA/1e6).toFixed(2)}M` : fmt(tA)} />
-              <KpiCard label="Pasivos" value={fmt(tL)} accent="#EF4444" />
-              <KpiCard label="Yield Cartera" value={fmtPct(yld)} sub={`€${Math.round(tInc).toLocaleString('es-ES')} / año`} />
-              <KpiCard label="LTV Global" value={fmtPct(ltv)} sub={`RE: ${fmtPct(ltvRE)}`} accent={ltv > 50 ? '#F59E0B' : '#E2E8F0'} />
-            </div>
+      <div className="tabs">
+        {TABS.map(t => (
+          <button key={t.id} className={'tab' + (tab === t.id ? ' on' : '')} onClick={() => setTab(t.id)}>{t.lbl}</button>
+        ))}
+      </div>
 
-            {/* Charts row */}
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-              <div style={{background:'#1E293B',border:'1px solid #334155'}} className="rounded-xl p-5">
-                <div className="text-sm font-semibold text-slate-300 mb-4">Distribución por clase</div>
-                <DonutChart slices={donutSlices} centerLabel={navFmt} centerSub="NAV" />
-              </div>
+      {flash && <div style={{ color: '#F59E0B', fontSize: 12, marginBottom: 10 }}>{flash}</div>}
 
-              <div style={{background:'#1E293B',border:'1px solid #334155'}} className="rounded-xl p-5">
-                <div className="text-sm font-semibold text-slate-300 mb-4">Yield vs Objetivo</div>
-                <div className="flex flex-col gap-2">
-                  {assets.filter(a => a.is_active && a.tgt > 0).map(a => {
-                    const valEur = toEur(a, fx)
-                    const costBase = a.cost > 0 ? a.cost : valEur
-                    // ROI sobre coste; fallback a valor si no hay coste registrado
-                    const actualYield = costBase > 0 ? (a.inc / costBase) * 100 : 0
-                    const ok = actualYield >= a.tgt
-                    return (
-                      <div key={a.id} className="flex items-center gap-3">
-                        <div className="text-xs text-slate-400 w-28 truncate">{a.name}</div>
-                        <div className="flex-1 relative h-5">
-                          <div className="absolute inset-0 rounded" style={{background:'#0F172A'}} />
-                          <div className="absolute top-0 left-0 h-full rounded"
-                            style={{width: `${Math.min(actualYield/20*100, 100)}%`, background: ok ? '#10B981' : '#EF4444', opacity:0.8}} />
-                          <div className="absolute top-0 h-full border-l-2 border-dashed border-slate-400"
-                            style={{left: `${Math.min(a.tgt/20*100, 100)}%`}} />
-                        </div>
-                        <div className="text-xs w-16 text-right" style={{color: ok ? '#10B981' : '#EF4444'}}>
-                          {actualYield.toFixed(1)}% / {a.tgt}%
-                        </div>
-                      </div>
-                    )
-                  })}
-                </div>
-              </div>
-            </div>
+      {tab === 'overview' && (
+        <Overview assets={assets} liabs={liabs} fx={fx} inEur={inEur}
+          onEdit={a => { setNewCls(undefined); setEditAsset(a) }} onDelete={deleteAsset} onNew={() => openNew()} />
+      )}
 
-            {/* Risk distribution */}
-            <div style={{background:'#1E293B',border:'1px solid #334155'}} className="rounded-xl p-5">
-              <div className="text-sm font-semibold text-slate-300 mb-4">Distribución por riesgo</div>
-              <div className="flex flex-col gap-2">
-                {[1,2,3,4,5].map(r => {
-                  const val = assets.filter(a => a.is_active && a.risk === r).reduce((s,a) => s + toEur(a, fx), 0)
-                  const pct = tA > 0 ? val / tA * 100 : 0
-                  const colors = ['#10B981','#3B82F6','#F59E0B','#F97316','#EF4444']
-                  return (
-                    <div key={r} className="flex items-center gap-3">
-                      <div className="text-xs text-slate-400 w-16">Riesgo {r}</div>
-                      <div className="flex-1 h-4 rounded overflow-hidden" style={{background:'#0F172A'}}>
-                        <div className="h-full rounded" style={{width:`${pct}%`, background:colors[r-1]}} />
-                      </div>
-                      <div className="text-xs text-slate-400 w-20 text-right">{fmt(val)} ({pct.toFixed(0)}%)</div>
-                    </div>
-                  )
-                })}
-              </div>
+      {cur?.cls && (
+        <AssetTable
+          title={CLS_LABEL[cur.cls]} list={assets.filter(a => a.cls === cur.cls)} liabs={liabs} fx={fx} inEur={inEur}
+          totalValue={p.tA} onEdit={a => { setNewCls(undefined); setEditAsset(a) }} onDelete={deleteAsset} onNew={() => openNew(cur.cls)}
+        />
+      )}
+
+      {tab === 'pasivos' && (
+        <PasivosView liabs={liabs} assets={assets} nav={p.nav}
+          onEdit={setEditLiab} onDelete={deleteLiab} onNew={() => setEditLiab(null)} />
+      )}
+
+      {tab === 'cartera' && user && (
+        <PositionsTab userId={user.id} fx={fx} assets={assets} onSyncAsset={syncAssetValue} />
+      )}
+
+      {tab === 'ajustes' && (
+        <div style={{ maxWidth: 440, display: 'flex', flexDirection: 'column', gap: 12 }}>
+          <div className="mbox">
+            <div className="ml">Tipo de cambio EUR / USD</div>
+            <input type="number" step="0.001" value={fx} onChange={e => setFx(+e.target.value || FX_DEFAULT)} style={{ width: 160, marginTop: 6 }} />
+            <div className="ms" style={{ marginTop: 8 }}>
+              Se actualiza a mano. Ahora: 1 USD = €{(1 / fx).toFixed(4)}. Vale mientras la página esté abierta.
             </div>
           </div>
-        )}
-
-        {/* ACTIVOS */}
-        {tab === 1 && (
-          <div className="flex flex-col gap-4">
-            <div className="flex justify-between items-center">
-              <h2 className="text-sm font-semibold text-slate-300">
-                {assets.filter(a => a.is_active).length} activos activos · {assets.filter(a => !a.is_active).length} inactivos
-              </h2>
-              <button className="btn-primary text-sm" onClick={() => setEditAsset(null)}>+ Nuevo activo</button>
-            </div>
-
-            {(['realestate','financial','alternative','cash'] as const).map(cls => {
-              const group = assets.filter(a => a.cls === cls)
-              if (!group.length) return null
-              return (
-                <div key={cls}>
-                  <div className="text-xs font-semibold uppercase tracking-wider mb-2"
-                    style={{color: CLS_COLOR[cls]}}>{CLS_LABEL[cls]}</div>
-                  <div style={{background:'#1E293B',border:'1px solid #334155'}} className="rounded-xl overflow-x-auto">
-                    <table className="w-full text-sm">
-                      <thead>
-                        <tr style={{borderBottom:'1px solid #334155'}}>
-                          <th className="text-left px-4 py-2 text-xs text-slate-400 font-medium">Activo</th>
-                          <th className="text-right px-4 py-2 text-xs text-slate-400 font-medium">Valor</th>
-                          <th className="text-right px-4 py-2 text-xs text-slate-400 font-medium" title="Return on Investment: renta / coste adquisición">ROI</th>
-                          <th className="text-right px-4 py-2 text-xs text-slate-400 font-medium" title="Return on Equity: renta / (coste − deuda vinculada)">ROE</th>
-                          <th className="text-right px-4 py-2 text-xs text-slate-400 font-medium" title="Return on Value: renta / valor de mercado">ROV</th>
-                          <th className="text-right px-4 py-2 text-xs text-slate-400 font-medium">Plusvalía</th>
-                          <th className="text-right px-4 py-2 text-xs text-slate-400 font-medium">Riesgo</th>
-                          <th className="px-4 py-2" />
-                        </tr>
-                      </thead>
-                      <tbody>
-                        {group.map(a => {
-                          const valEur = toEur(a, fx)
-                          const cost = a.cost > 0 ? a.cost : null
-                          // deuda vinculada a este activo
-                          const linkedDebt = liabs
-                            .filter(l => l.linked === a.name)
-                            .reduce((s, l) => s + l.bal, 0)
-                          const roi = cost && a.inc > 0 ? (a.inc / cost) * 100 : null
-                          const equity = cost ? cost - linkedDebt : null
-                          const roe = equity && equity > 0 && a.inc > 0 ? (a.inc / equity) * 100 : null
-                          const rov = valEur > 0 && a.inc > 0 ? (a.inc / valEur) * 100 : null
-                          const plusvalia = cost ? valEur - cost : null
-                          const pctColor = (v: number) => v >= a.tgt ? '#10B981' : '#F59E0B'
-                          return (
-                            <tr key={a.id} style={{borderBottom:'1px solid #1E293B', opacity: a.is_active ? 1 : 0.45}}>
-                              <td className="px-4 py-3">
-                                <span className="text-white font-medium">{a.name}</span>
-                                {!a.is_active && <span className="ml-2 text-xs text-slate-500 border border-slate-600 rounded px-1">INACTIVO</span>}
-                                {a.notes && <div className="text-xs text-slate-500 mt-0.5 truncate max-w-xs">{a.notes}</div>}
-                              </td>
-                              <td className="px-4 py-3 text-right text-white font-medium">
-                                {a.cur === 'USD'
-                                  ? <><span className="text-slate-400 text-xs">${a.val.toLocaleString('es-ES')} </span>{fmt(valEur)}</>
-                                  : fmt(valEur)}
-                              </td>
-                              <td className="px-4 py-3 text-right text-xs">
-                                {roi !== null
-                                  ? <span style={{color: pctColor(roi)}}>{roi.toFixed(1)}%</span>
-                                  : <span className="text-slate-600">—</span>}
-                              </td>
-                              <td className="px-4 py-3 text-right text-xs">
-                                {roe !== null
-                                  ? <span style={{color: pctColor(roe)}}>{roe.toFixed(1)}%</span>
-                                  : <span className="text-slate-600">—</span>}
-                              </td>
-                              <td className="px-4 py-3 text-right text-xs">
-                                {rov !== null
-                                  ? <span style={{color: pctColor(rov)}}>{rov.toFixed(1)}%</span>
-                                  : <span className="text-slate-600">—</span>}
-                              </td>
-                              <td className="px-4 py-3 text-right text-xs">
-                                {plusvalia !== null
-                                  ? <span style={{color: plusvalia >= 0 ? '#10B981' : '#EF4444'}}>{plusvalia >= 0 ? '+' : ''}{fmt(plusvalia)}</span>
-                                  : <span className="text-slate-600">—</span>}
-                              </td>
-                              <td className="px-4 py-3 text-right text-slate-400">{a.risk}</td>
-                              <td className="px-4 py-3 text-right">
-                                <div className="flex gap-2 justify-end">
-                                  <button className="btn-ghost text-xs px-2 py-1" onClick={() => setEditAsset(a)}>Editar</button>
-                                  <button className="btn-danger text-xs px-2 py-1" onClick={() => deleteAsset(a.id)}>×</button>
-                                </div>
-                              </td>
-                            </tr>
-                          )
-                        })}
-                      </tbody>
-                    </table>
-                  </div>
-                </div>
-              )
-            })}
+          <div className="mbox">
+            <div className="ml">Acceso</div>
+            <div className="ms">Sesión activa: {user?.email}</div>
           </div>
-        )}
+        </div>
+      )}
 
-        {/* PASIVOS */}
-        {tab === 2 && (
-          <div className="flex flex-col gap-4">
-            <div className="flex justify-between items-center">
-              <h2 className="text-sm font-semibold text-slate-300">Total deuda: {fmt(tL)}</h2>
-              <button className="btn-primary text-sm" onClick={() => setEditLiab(null)}>+ Nuevo pasivo</button>
-            </div>
-            <div style={{background:'#1E293B',border:'1px solid #334155'}} className="rounded-xl overflow-x-auto">
-              <table className="w-full text-sm">
-                <thead>
-                  <tr style={{borderBottom:'1px solid #334155'}}>
-                    <th className="text-left px-4 py-2 text-xs text-slate-400 font-medium">Pasivo</th>
-                    <th className="text-left px-4 py-2 text-xs text-slate-400 font-medium">Tipo</th>
-                    <th className="text-left px-4 py-2 text-xs text-slate-400 font-medium">Vinculado a</th>
-                    <th className="text-right px-4 py-2 text-xs text-slate-400 font-medium">Saldo</th>
-                    <th className="text-right px-4 py-2 text-xs text-slate-400 font-medium">Interés</th>
-                    <th className="text-right px-4 py-2 text-xs text-slate-400 font-medium">Cuota/mes</th>
-                    <th className="px-4 py-2" />
-                  </tr>
-                </thead>
-                <tbody>
-                  {liabs.map(l => (
-                    <tr key={l.id} style={{borderBottom:'1px solid #0F172A'}}>
-                      <td className="px-4 py-3 text-white font-medium">{l.name}</td>
-                      <td className="px-4 py-3 text-slate-400 text-xs">{l.tipo}</td>
-                      <td className="px-4 py-3 text-slate-400 text-xs">{l.linked || '—'}</td>
-                      <td className="px-4 py-3 text-right text-red-400 font-medium">{fmt(l.bal)}</td>
-                      <td className="px-4 py-3 text-right text-slate-400">{l.rate > 0 ? `${l.rate}%` : '—'}</td>
-                      <td className="px-4 py-3 text-right text-slate-400">{l.monthly > 0 ? fmt(l.monthly) : '—'}</td>
-                      <td className="px-4 py-3 text-right">
-                        <div className="flex gap-2 justify-end">
-                          <button className="btn-ghost text-xs px-2 py-1" onClick={() => setEditLiab(l)}>Editar</button>
-                          <button className="btn-danger text-xs px-2 py-1" onClick={() => deleteLiab(l.id)}>×</button>
-                        </div>
-                      </td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
-          </div>
-        )}
-
-        {/* DETALLE CARTERA */}
-        {tab === 3 && user && (
-          <PositionsTab userId={user.id} fx={fx} assets={assets} onSyncAsset={syncAssetValue} />
-        )}
-
-        {/* AJUSTES */}
-        {tab === 4 && (
-          <div className="max-w-md flex flex-col gap-4">
-            <div style={{background:'#1E293B',border:'1px solid #334155'}} className="rounded-xl p-5">
-              <h3 className="text-sm font-semibold text-white mb-4">Tipo de cambio</h3>
-              <div>
-                <label className="block text-xs text-slate-400 mb-1">EUR / USD</label>
-                <input type="number" step="0.001" value={fx}
-                  onChange={e => setFx(+e.target.value)}
-                  className="w-40" />
-                <p className="text-xs text-slate-500 mt-2">
-                  Actualiza este valor manualmente cuando haya un cambio significativo.
-                  Actualmente: 1 USD = €{(1/fx).toFixed(4)}
-                </p>
-              </div>
-            </div>
-            <div style={{background:'#1E293B',border:'1px solid #334155'}} className="rounded-xl p-5">
-              <h3 className="text-sm font-semibold text-white mb-2">Acceso</h3>
-              <p className="text-xs text-slate-400 mb-3">
-                Para dar acceso a otra persona, tienen que ir a{' '}
-                <strong className="text-slate-300">[tu-dominio]/login</strong> y entrar con su email.
-                Solo podrán ver datos (no editar) si quieres restringirlo — avísame y lo configuro.
-              </p>
-              <p className="text-xs text-slate-500">Sesión activa: {user?.email}</p>
-            </div>
-          </div>
-        )}
-      </main>
-
-      {/* Modals */}
       {editAsset !== undefined && (
-        <AssetModal asset={editAsset} onSave={saveAsset} onClose={() => setEditAsset(undefined)} />
+        <AssetModal asset={editAsset} defaults={newCls ? { cls: newCls } : undefined} onSave={saveAsset}
+          onClose={() => { setEditAsset(undefined); setNewCls(undefined) }} />
       )}
       {editLiab !== undefined && (
         <LiabModal liab={editLiab} assets={assets} onSave={saveLiab} onClose={() => setEditLiab(undefined)} />

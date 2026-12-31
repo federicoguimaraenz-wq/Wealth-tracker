@@ -13,7 +13,8 @@ export interface Asset {
   risk: RiskLevel
   tgt: number
   is_active: boolean
-  notes?: string
+  notes?: string | null
+  thesis?: string | null
 }
 
 export interface Liability {
